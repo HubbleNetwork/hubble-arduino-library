@@ -26,6 +26,10 @@ jobs:
             platforms: |
               - name: esp32:esp32
                 source-url: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+                # Pinned: arduino-esp32 4.0.0 replaced the BLEDevice-based BLE API
+                # that src/hubble_ble_esp32.cpp uses. Remove this pin once that
+                # file is ported to the 4.x BLE API.
+                version: 3.3.13
             libraries: |
               - source-path: ./
 
