@@ -16,5 +16,7 @@ jobs:
         with:
           # Optional: Configure compliance strictness (e.g., 'strict', 'moderate', 'loose')
           compliance: strict
-          # Optional: Check for Library Manager submission requirements
-          library-manager: submit
+          # The library is already in the Library Manager index, so check it as
+          # an update. "submit" is only for a library's first submission and now
+          # fails rule LP017 because the name is taken (by this library).
+          library-manager: update
