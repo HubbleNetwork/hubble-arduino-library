@@ -1,0 +1,52 @@
+# DNM: temporary check for HUB-7176. Drop this commit before merging.
+# Arduino Lint and Build examples run for real on this branch (push) and on
+# the PR, so they cover checkout, arduino-lint-action and compile-sketches.
+# This covers sync-sdk.yml, which is workflow_dispatch only: it runs that
+# workflow's steps up to create-pull-request with checkout v7.0.1, then checks
+# that the persisted checkout credentials still authenticate a push, using
+# --dry-run so nothing is written. create-pull-request itself is not run: it
+# would open a real PR, so it is only checked statically.
+name: DNM action upgrade check
+on:
+  push:
+    branches: [szczys/HUB-7176-pin-actions]
+
+permissions:
+  contents: write # only for the git push --dry-run auth check
+
+jobs:
+  sync-sdk-up-to-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout current repo (same as sync-sdk.yml)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Fetch the SDK at the default ref (same as sync-sdk.yml)
+        id: fetch
+        run: |
+          set -euo pipefail
+          git clone https://github.com/HubbleNetwork/hubble-device-sdk.git sdk-src
+          git -C sdk-src checkout --detach "v3.0.0"
+          echo "commit=$(git -C sdk-src rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "short=$(git -C sdk-src rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Rebuild the copies (same as sync-sdk.yml)
+        run: |
+          set -euo pipefail
+          rm -rf src/hubble
+          cp -a sdk-src/include/hubble src/hubble
+          rm -rf extras/hubble-device-sdk
+          while IFS= read -r f || [ -n "$f" ]; do
+            case "$f" in ''|'#'*) continue ;; esac
+            mkdir -p "extras/hubble-device-sdk/src/$(dirname "$f")"
+            cp -a "sdk-src/src/$f" "extras/hubble-device-sdk/src/$f"
+          done < extras/hubble-device-sdk-files.txt
+          rm -rf sdk-src
+
+      - name: Show what create-pull-request would commit
+        run: git status --short -- src/hubble extras/hubble-device-sdk
+
+      - name: Checkout v7 credentials still authenticate a push (dry run, nothing written)
+        run: |
+          set -euo pipefail
+          git push --dry-run origin "HEAD:refs/heads/sync-hubble-sdk-${{ steps.fetch.outputs.short }}"
